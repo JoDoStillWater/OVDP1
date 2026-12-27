@@ -1,0 +1,2404 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ОВДП Трекер — Локальний облік облігацій</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      color-scheme: light;
+    }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .tab-btn.active {
+      background-color: #0f172a;
+      color: #ffffff;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
+    }
+    .card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 1rem;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    .input-field {
+      width: 100%;
+      border: 1px solid #cbd5e1;
+      border-radius: 0.625rem;
+      padding: 0.5rem 0.75rem;
+      font-size: 0.875rem;
+      background-color: #ffffff;
+      color: #0f172a;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .input-field:focus {
+      outline: none;
+      border-color: #059669;
+      box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.15);
+    }
+    .badge-uah { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+    .badge-usd { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+    .badge-eur { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
+    .modal-backdrop {
+      background: rgba(15, 23, 42, 0.5);
+      backdrop-filter: blur(2px);
+    }
+    .fade-in {
+      animation: fadeIn 0.18s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6">
+      <div class="flex items-center justify-between h-16 gap-3">
+        <!-- Logo -->
+        <div class="flex items-center gap-2.5 shrink-0">
+          <div class="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center shadow-sm">
+            <i data-lucide="landmark" class="w-5 h-5"></i>
+          </div>
+          <div class="leading-tight">
+            <div class="flex items-center gap-1.5">
+              <span class="font-bold text-slate-900 text-sm sm:text-base tracking-tight">ОВДП Трекер</span>
+              <span class="hidden sm:inline-flex text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200">Локальний</span>
+            </div>
+            <p class="text-[11px] text-slate-500 hidden sm:block">Облік портфеля, купонів і YTM</p>
+          </div>
+        </div>
+
+        <!-- Desktop Tabs -->
+        <nav class="hidden md:flex items-center gap-1 bg-slate-100 p-1 rounded-xl" aria-label="Навігація">
+          <button type="button" data-tab="dashboard" class="tab-btn active px-3.5 py-1.5 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 transition flex items-center gap-1.5">
+            <i data-lucide="layout-dashboard" class="w-4 h-4"></i>Огляд
+          </button>
+          <button type="button" data-tab="portfolio" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 transition flex items-center gap-1.5">
+            <i data-lucide="briefcase" class="w-4 h-4"></i>Портфель
+          </button>
+          <button type="button" data-tab="calendar" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 transition flex items-center gap-1.5">
+            <i data-lucide="calendar-days" class="w-4 h-4"></i>Календар
+          </button>
+          <button type="button" data-tab="calculator" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm font-medium text-slate-600 hover:text-slate-900 transition flex items-center gap-1.5">
+            <i data-lucide="calculator" class="w-4 h-4"></i>Калькулятор
+          </button>
+        </nav>
+
+        <!-- Actions -->
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" id="openSettingsBtn" class="p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition" title="Курси валют і налаштування">
+            <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+          </button>
+          <button type="button" id="openAddModalBtn" class="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium shadow-sm transition">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">Додати ОВДП</span>
+            <span class="sm:hidden">Додати</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile Tabs -->
+      <nav class="flex md:hidden items-center gap-1 pb-2.5 overflow-x-auto" aria-label="Мобільна навігація">
+        <button type="button" data-tab="dashboard" class="tab-btn active shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 bg-slate-100 transition flex items-center gap-1">
+          <i data-lucide="layout-dashboard" class="w-3.5 h-3.5"></i>Огляд
+        </button>
+        <button type="button" data-tab="portfolio" class="tab-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 bg-slate-100 transition flex items-center gap-1">
+          <i data-lucide="briefcase" class="w-3.5 h-3.5"></i>Портфель
+        </button>
+        <button type="button" data-tab="calendar" class="tab-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 bg-slate-100 transition flex items-center gap-1">
+          <i data-lucide="calendar-days" class="w-3.5 h-3.5"></i>Календар
+        </button>
+        <button type="button" data-tab="calculator" class="tab-btn shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 bg-slate-100 transition flex items-center gap-1">
+          <i data-lucide="calculator" class="w-3.5 h-3.5"></i>Калькулятор
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Demo banner -->
+  <div id="demoBanner" class="bg-amber-50 border-b border-amber-200 hidden">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-amber-900">
+      <div class="flex items-center gap-2">
+        <i data-lucide="info" class="w-4 h-4 shrink-0 text-amber-600"></i>
+        <span>Завантажено <strong>демонстраційний портфель</strong> для прикладу. Ви можете редагувати записи, додати свої ОВДП або очистити все.</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" id="clearDemoBtn" class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 font-medium transition">Очистити все</button>
+        <button type="button" id="dismissDemoBtn" class="p-1 rounded hover:bg-amber-200/70 text-amber-800 transition" title="Приховати">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-6">
+
+    <!-- ==================== TAB: DASHBOARD ==================== -->
+    <section id="tab-dashboard" class="space-y-5 fade-in">
+      <!-- Top Controls Bar -->
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Огляд портфеля</h1>
+          <p class="text-xs sm:text-sm text-slate-500 mt-0.5" id="ratesSummaryLine">Курси: USD 44.99 ₴ · EUR 48.05 ₴ · Податок на депозит: 23%</p>
+        </div>
+        <div class="flex items-center gap-1.5 bg-white border border-slate-200 p-1 rounded-xl">
+          <span class="text-xs text-slate-500 pl-2 pr-1">Валюта огляду:</span>
+          <button type="button" data-display-cur="UAH" class="display-cur-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-900 text-white transition">UAH</button>
+          <button type="button" data-display-cur="USD" class="display-cur-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">USD</button>
+          <button type="button" data-display-cur="EUR" class="display-cur-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition">EUR</button>
+        </div>
+      </div>
+
+      <!-- KPI Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="kpiGrid">
+        <!-- Populated by JS -->
+      </div>
+
+      <!-- Monthly Buy Plan Card -->
+      <div class="card p-4 sm:p-5 border-emerald-200 bg-gradient-to-r from-emerald-50/70 via-white to-white" id="monthlyPlanCard">
+        <!-- Populated by JS -->
+      </div>
+
+      <!-- Charts Row -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <!-- Cashflow Bar Chart -->
+        <div class="card p-4 sm:p-5 lg:col-span-2 flex flex-col">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-sm sm:text-base font-semibold text-slate-900">Грошовий потік (12 міс.)</h2>
+              <p class="text-xs text-slate-500">Заплановані купони та погашення номіналу</p>
+            </div>
+            <span id="cfChartUnit" class="text-xs font-medium px-2 py-1 rounded-lg bg-slate-100 text-slate-600">в UAH</span>
+          </div>
+          <div class="relative h-64 w-full">
+            <canvas id="cashflowChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Currency Allocation Doughnut -->
+        <div class="card p-4 sm:p-5 flex flex-col">
+          <div class="mb-3">
+            <h2 class="text-sm sm:text-base font-semibold text-slate-900">Розподіл за валютами</h2>
+            <p class="text-xs text-slate-500">За поточною вартістю (номінал + НКД)</p>
+          </div>
+          <div class="relative h-52 w-full">
+            <canvas id="currencyChart"></canvas>
+          </div>
+          <div id="currencyLegend" class="mt-3 space-y-1.5 text-xs"></div>
+        </div>
+      </div>
+
+      <!-- Bottom Row: Bond Ladder + Brokers + Next Payouts -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <!-- Bond Ladder -->
+        <div class="card p-4 sm:p-5 flex flex-col">
+          <div class="mb-3">
+            <h2 class="text-sm sm:text-base font-semibold text-slate-900">«Драбинка» погашень</h2>
+            <p class="text-xs text-slate-500">Коли повернуться тіла облігацій</p>
+          </div>
+          <div class="relative h-56 w-full">
+            <canvas id="ladderChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Broker Breakdown & Yield Summary -->
+        <div class="card p-4 sm:p-5 flex flex-col justify-between gap-4">
+          <div>
+            <h2 class="text-sm sm:text-base font-semibold text-slate-900">Брокери та диверсифікація</h2>
+            <p class="text-xs text-slate-500 mb-3">Частка портфеля за платформою</p>
+            <div id="brokerBars" class="space-y-2.5"></div>
+          </div>
+          <div class="pt-3 border-t border-slate-100">
+            <h3 class="text-xs font-semibold text-slate-700 uppercase tracking-wider mb-2">Середньозважена YTM</h3>
+            <div id="yieldByCurrency" class="grid grid-cols-3 gap-2"></div>
+          </div>
+        </div>
+
+        <!-- Upcoming Payouts -->
+        <div class="card p-4 sm:p-5 flex flex-col">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h2 class="text-sm sm:text-base font-semibold text-slate-900">Найближчі виплати</h2>
+              <p class="text-xs text-slate-500">Наступні 5 подій</p>
+            </div>
+            <button type="button" id="goToCalendarBtn" class="text-xs font-medium text-emerald-700 hover:text-emerald-800 flex items-center gap-0.5">
+              Усі <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+          <div id="upcomingPayoutsList" class="space-y-2 flex-1"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB: PORTFOLIO ==================== -->
+    <section id="tab-portfolio" class="hidden space-y-4 fade-in">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Портфель ОВДП</h1>
+          <p class="text-xs sm:text-sm text-slate-500 mt-0.5" id="portfolioCountLine">Усього позицій: 0</p>
+        </div>
+        <!-- Backup controls -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="exportJsonBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 transition">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>JSON
+          </button>
+          <button type="button" id="exportCsvBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 transition">
+            <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>CSV
+          </button>
+          <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 transition cursor-pointer">
+            <i data-lucide="upload" class="w-3.5 h-3.5"></i>Імпорт JSON
+            <input type="file" id="importJsonInput" accept=".json,application/json" class="hidden" />
+          </label>
+        </div>
+      </div>
+
+      <!-- Filters -->
+      <div class="card p-3 sm:p-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <div class="relative lg:col-span-2">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input type="text" id="filterSearch" placeholder="Пошук за ISIN, брокером або тегом..." class="input-field pl-9" />
+          </div>
+          <select id="filterCurrency" class="input-field">
+            <option value="ALL">Усі валюти</option>
+            <option value="UAH">UAH (гривня)</option>
+            <option value="USD">USD (долар)</option>
+            <option value="EUR">EUR (євро)</option>
+          </select>
+          <select id="filterType" class="input-field">
+            <option value="ALL">Усі типи</option>
+            <option value="military">Військові</option>
+            <option value="regular">Звичайні</option>
+          </select>
+          <select id="filterSort" class="input-field">
+            <option value="maturity_asc">Сортування: погашення ↑</option>
+            <option value="maturity_desc">Сортування: погашення ↓</option>
+            <option value="ytm_desc">Сортування: YTM ↓</option>
+            <option value="value_desc">Сортування: вартість ↓</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Desktop Table -->
+      <div class="card overflow-hidden hidden md:block">
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase tracking-wider">
+              <tr>
+                <th class="px-4 py-3">ISIN / Тип</th>
+                <th class="px-4 py-3">Брокер / Тег</th>
+                <th class="px-4 py-3 text-right">К-сть × Номінал</th>
+                <th class="px-4 py-3 text-right">Ціна / Комісія</th>
+                <th class="px-4 py-3 text-right">Купон / YTM</th>
+                <th class="px-4 py-3 text-right">НКД</th>
+                <th class="px-4 py-3">Погашення</th>
+                <th class="px-4 py-3 text-right">Дії</th>
+              </tr>
+            </thead>
+            <tbody id="portfolioTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Mobile Cards -->
+      <div id="portfolioMobileList" class="space-y-3 md:hidden"></div>
+    </section>
+
+    <!-- ==================== TAB: CALENDAR ==================== -->
+    <section id="tab-calendar" class="hidden space-y-5 fade-in">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Календар грошових потоків</h1>
+          <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Усі майбутні купони та погашення по датах</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="cfFilterKind" class="input-field w-auto py-1.5 text-xs">
+            <option value="ALL">Купони + погашення</option>
+            <option value="coupon">Тільки купони</option>
+            <option value="maturity">Тільки погашення</option>
+          </select>
+          <select id="cfFilterCurrency" class="input-field w-auto py-1.5 text-xs">
+            <option value="ALL">Усі валюти</option>
+            <option value="UAH">UAH</option>
+            <option value="USD">USD</option>
+            <option value="EUR">EUR</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Calendar Summary & Chart -->
+      <div class="card p-4 sm:p-5">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <h2 class="text-sm sm:text-base font-semibold text-slate-900">Виплати по місяцях (весь період)</h2>
+          <span id="cfTotalBadge" class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200">Усього: 0 ₴</span>
+        </div>
+        <div class="relative h-64 w-full">
+          <canvas id="calendarFullChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Grouped Payout Schedule -->
+      <div id="calendarGroupedList" class="space-y-4"></div>
+    </section>
+
+    <!-- ==================== TAB: CALCULATOR ==================== -->
+    <section id="tab-calculator" class="hidden space-y-5 fade-in">
+      <div>
+        <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Калькулятор ОВДП</h1>
+        <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Оцінка реальної дохідності, еквіваленту депозиту та порівняння двох випусків</p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <!-- Single Bond YTM Calculator -->
+        <div class="card p-5 space-y-4">
+          <div class="flex items-center gap-2">
+            <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center">
+              <i data-lucide="percent" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <h2 class="text-base font-semibold text-slate-900">Розрахунок покупки</h2>
+              <p class="text-xs text-slate-500">Точна YTM і еквівалентна ставка депозиту</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Валюта</label>
+              <select id="calcCurrency" class="input-field">
+                <option value="UAH">UAH</option>
+                <option value="USD">USD</option>
+                <option value="EUR">EUR</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Номінал (1 шт)</label>
+              <input type="number" id="calcFace" value="1000" min="1" step="1" class="input-field" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Кількість (шт)</label>
+              <input type="number" id="calcQty" value="25" min="1" step="1" class="input-field" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Ціна купівлі (1 шт)</label>
+              <input type="number" id="calcPrice" value="990" min="1" step="0.01" class="input-field" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Купон (% річних)</label>
+              <input type="number" id="calcCoupon" value="16.2" min="0" max="100" step="0.01" class="input-field" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Виплат на рік</label>
+              <select id="calcPayouts" class="input-field">
+                <option value="2">2 (раз на пів року)</option>
+                <option value="4">4 (щокварталу)</option>
+                <option value="1">1 (раз на рік)</option>
+                <option value="0">0 (дисконтна)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Дата купівлі</label>
+              <input type="date" id="calcBuyDate" class="input-field" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Дата погашення</label>
+              <input type="date" id="calcMatDate" class="input-field" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Комісія (разом)</label>
+              <input type="number" id="calcFee" value="0" min="0" step="0.01" class="input-field" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Податок депозиту (%)</label>
+              <input type="number" id="calcTax" value="23" min="0" max="60" step="0.5" class="input-field" />
+            </div>
+          </div>
+
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3" id="calcResults"></div>
+
+          <button type="button" id="calcAddToPortfolioBtn" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium transition flex items-center justify-center gap-2">
+            <i data-lucide="plus-circle" class="w-4 h-4"></i>Перенести в форму додавання ОВДП
+          </button>
+        </div>
+
+        <!-- Comparison / Reinvestment -->
+        <div class="card p-5 space-y-4">
+          <div class="flex items-center gap-2">
+            <div class="w-8 h-8 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center">
+              <i data-lucide="scale" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <h2 class="text-base font-semibold text-slate-900">Реінвестування купонів</h2>
+              <p class="text-xs text-slate-500">Як працює складний відсоток на горизонті</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Стартова сума (₴)</label>
+              <input type="number" id="reinvAmount" value="100000" min="1000" step="1000" class="input-field" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Ставка ОВДП (% річн.)</label>
+              <input type="number" id="reinvRate" value="16.0" min="0" max="60" step="0.1" class="input-field" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Щомісячне поповнення (₴)</label>
+              <input type="number" id="reinvMonthly" value="5000" min="0" step="500" class="input-field" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Горизонт (років)</label>
+              <input type="number" id="reinvYears" value="3" min="1" max="15" step="1" class="input-field" />
+            </div>
+          </div>
+
+          <div id="reinvSummary" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
+
+          <div class="relative h-56 w-full">
+            <canvas id="reinvChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-200 bg-white mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+      <span>Для постійного збереження відкривайте завантажений HTML-файл у браузері та періодично робіть бекап (JSON).</span>
+      <span id="lastSavedLabel">ОВДП Трекер · Версія 1.0</span>
+    </div>
+  </footer>
+
+  <!-- ==================== MODAL: ADD / EDIT BOND ==================== -->
+  <div id="bondModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-2xl max-h-[92vh] overflow-y-auto fade-in">
+      <div class="sticky top-0 bg-white border-b border-slate-200 px-5 py-4 flex items-center justify-between rounded-t-2xl">
+        <h2 id="bondModalTitle" class="text-base sm:text-lg font-bold text-slate-900">Додати ОВДП</h2>
+        <button type="button" id="closeBondModalBtn" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="bondForm" class="p-5 space-y-4">
+        <input type="hidden" id="fId" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">ISIN / код випуску *</label>
+            <input type="text" id="fIsin" required placeholder="напр. UA4000230001" class="input-field uppercase" />
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Валюта *</label>
+              <select id="fCurrency" class="input-field">
+                <option value="UAH">UAH</option>
+                <option value="USD">USD</option>
+                <option value="EUR">EUR</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Тип</label>
+              <select id="fType" class="input-field">
+                <option value="military">Військова</option>
+                <option value="regular">Звичайна</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Номінал (1 шт) *</label>
+              <input type="number" id="fFace" required min="1" step="1" value="1000" class="input-field" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Кількість (шт) *</label>
+              <input type="number" id="fQty" required min="1" step="1" value="10" class="input-field" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Купон (% річних)</label>
+              <input type="number" id="fCouponRate" required min="0" max="100" step="0.01" value="16.0" class="input-field" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Виплат на рік</label>
+              <select id="fPayoutsPerYear" class="input-field">
+                <option value="2">2 (пів року)</option>
+                <option value="4">4 (квартал)</option>
+                <option value="1">1 (рік)</option>
+                <option value="0">0 (дисконтна)</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Дата купівлі *</label>
+            <input type="date" id="fBuyDate" required class="input-field" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Дата погашення *</label>
+            <input type="date" id="fMaturityDate" required class="input-field" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Ціна за 1 шт (повна, з НКД) *</label>
+              <input type="number" id="fBuyPrice" required min="0.01" step="0.01" value="1000" class="input-field" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Комісія (Monobank/Дія — 0)</label>
+              <input type="number" id="fFee" min="0" step="0.01" value="0" class="input-field" />
+            </div>
+          </div>
+
+          <div id="fxBuyWrap" class="hidden">
+            <label class="block text-xs font-medium text-slate-700 mb-1">Курс до ₴ на дату купівлі</label>
+            <input type="number" id="fBuyFxRate" min="0" step="0.01" placeholder="напр. 44.50" class="input-field" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Брокер / банк</label>
+            <input type="text" id="fBroker" list="brokersList" placeholder="Дія, Monobank, ICU..." class="input-field" />
+            <datalist id="brokersList">
+              <option value="Дія"></option>
+              <option value="Monobank"></option>
+              <option value="ICU"></option>
+              <option value="ПриватБанк"></option>
+              <option value="Укргазбанк"></option>
+              <option value="Ощадбанк"></option>
+              <option value="Сенс Банк"></option>
+              <option value="Універ"></option>
+              <option value="Кінто"></option>
+            </datalist>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Тег / ціль</label>
+            <input type="text" id="fTag" placeholder="напр. Подушка, Авто" class="input-field" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Нотатка</label>
+          <textarea id="fNotes" rows="2" placeholder="Додаткові деталі угоди..." class="input-field resize-none"></textarea>
+        </div>
+
+        <div id="formError" class="hidden text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" id="cancelBondModalBtn" class="px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50 transition">Скасувати</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium shadow-sm transition">Зберегти</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: SETTINGS ==================== -->
+  <div id="settingsModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md max-h-[92vh] overflow-y-auto fade-in">
+      <div class="border-b border-slate-200 px-5 py-4 flex items-center justify-between">
+        <h2 class="text-base font-bold text-slate-900">Налаштування та курси</h2>
+        <button type="button" id="closeSettingsBtn" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Курси валют до UAH</span>
+            <button type="button" id="fetchNbuBtn" class="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 hover:text-emerald-800">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>Оновити з НБУ
+            </button>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs text-slate-600 mb-1">USD / UAH</label>
+              <input type="number" id="sUsdRate" step="0.0001" min="1" class="input-field" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-600 mb-1">EUR / UAH</label>
+              <input type="number" id="sEurRate" step="0.0001" min="1" class="input-field" />
+            </div>
+          </div>
+          <p id="nbuStatus" class="text-[11px] text-slate-500">Базові значення за курсом НБУ на 24.12.2026.</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+          <div>
+            <label class="block text-xs text-slate-600 mb-1">Податок депозиту (%)</label>
+            <input type="number" id="sDepositTax" step="0.5" min="0" max="60" class="input-field" />
+            <p class="text-[11px] text-slate-400 mt-0.5">ПДФО 18% + ВЗ 5% = 23%</p>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-600 mb-1">Очік. інфляція (%)</label>
+            <input type="number" id="sInflation" step="0.5" min="0" max="50" class="input-field" />
+            <p class="text-[11px] text-slate-400 mt-0.5">Для реальної ставки UAH</p>
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-slate-100 space-y-3">
+          <span class="block text-xs font-semibold uppercase tracking-wider text-slate-500">План щомісячної купівлі</span>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs text-slate-600 mb-1">Базово (шт / міс)</label>
+              <input type="number" id="sMonthlyBaseQty" step="1" min="0" class="input-field" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-600 mb-1">Поріг ціни 1 шт (₴)</label>
+              <input type="number" id="sReinvestPrice" step="10" min="1" class="input-field" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-600 mb-1">Наявний залишок купонів на картці (₴)</label>
+            <input type="number" id="sReinvestStartBal" step="10" min="0" class="input-field" />
+            <p class="text-[11px] text-slate-400 mt-0.5">Додається до купонів поточного місяця</p>
+          </div>
+          <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+            <input type="checkbox" id="sReinvestCarryover" class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />
+            <span>Переносити невикористаний залишок на наступний місяць</span>
+          </label>
+          <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+            <input type="checkbox" id="sReinvestIncludeMaturity" class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />
+            <span>Враховувати погашення тіла облігацій у плані купівлі</span>
+          </label>
+        </div>
+
+        <div class="pt-3 border-t border-slate-100 space-y-2">
+          <span class="block text-xs font-semibold uppercase tracking-wider text-slate-500">Управління даними</span>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" id="restoreDemoBtn" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 transition">Скинути до базових</button>
+            <button type="button" id="clearAllDataBtn" class="px-3 py-2 rounded-xl border border-red-200 bg-red-50 text-xs font-medium text-red-700 hover:bg-red-100 transition">Очистити все</button>
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+          <button type="button" id="saveSettingsBtn" class="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium transition">Зберегти</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CONFIRM ==================== -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-sm p-5 space-y-4 fade-in">
+      <div class="flex items-start gap-3">
+        <div class="w-9 h-9 rounded-full bg-red-50 text-red-600 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 id="confirmTitle" class="text-sm font-bold text-slate-900">Підтвердження</h3>
+          <p id="confirmMessage" class="text-xs text-slate-600 mt-1">Ви впевнені?</p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button type="button" id="confirmCancelBtn" class="px-3.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50">Скасувати</button>
+        <button type="button" id="confirmOkBtn" class="px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-xs font-medium text-white">Підтвердити</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+  <script>
+    // ==================== STATE & CONSTANTS ====================
+    const STORAGE_KEY = 'ovdp_tracker_v2';
+    const TODAY = new Date();
+    TODAY.setHours(0, 0, 0, 0);
+
+    const DEFAULT_SETTINGS = {
+      usdRate: 44.9851, // NBU official rate 24.12.2026
+      eurRate: 48.0514, // NBU official rate 24.12.2026
+      depositTaxPct: 23, // 18% PDFO + 5% military tax
+      inflationPct: 7.5,
+      displayCurrency: 'UAH',
+      ratesUpdatedAt: '24.12.2026 (НБУ)',
+      monthlyBaseBuyQty: 4,
+      reinvestBondPriceUah: 1000,
+      reinvestCarryover: true,
+      reinvestIncludeMaturity: true,
+      reinvestStartBalanceUah: 0
+    };
+
+    function createDemoBonds() {
+      return [
+        {
+          id: 'mono-239016',
+          isin: '239016',
+          currency: 'UAH',
+          type: 'military',
+          faceValue: 1000,
+          qty: 2,
+          couponRate: 15.2,
+          payoutsPerYear: 2,
+          buyDate: '2026-08-20',
+          maturityDate: '2027-07-21',
+          buyPrice: 1016.12,
+          fee: 0,
+          buyFxRate: 1,
+          broker: 'Monobank',
+          tag: '',
+          notes: ''
+        },
+        {
+          id: 'mono-239149-1',
+          isin: '239149',
+          currency: 'UAH',
+          type: 'military',
+          faceValue: 1000,
+          qty: 4,
+          couponRate: 15.35,
+          payoutsPerYear: 2,
+          buyDate: '2026-11-19',
+          maturityDate: '2028-01-19',
+          buyPrice: 1052.71,
+          fee: 0,
+          buyFxRate: 1,
+          broker: 'Monobank',
+          tag: '',
+          notes: '1-ша покупка'
+        },
+        {
+          id: 'mono-239149-2',
+          isin: '239149',
+          currency: 'UAH',
+          type: 'military',
+          faceValue: 1000,
+          qty: 4,
+          couponRate: 15.35,
+          payoutsPerYear: 2,
+          buyDate: '2026-12-08',
+          maturityDate: '2028-01-19',
+          buyPrice: 1060.56,
+          fee: 0,
+          buyFxRate: 1,
+          broker: 'Monobank',
+          tag: '',
+          notes: '2-га покупка'
+        },
+        {
+          id: 'mono-239040',
+          isin: '239040',
+          currency: 'UAH',
+          type: 'military',
+          faceValue: 1000,
+          qty: 2,
+          couponRate: 15.8,
+          payoutsPerYear: 2,
+          buyDate: '2026-09-30',
+          maturityDate: '2028-04-26',
+          buyPrice: 1075.80,
+          fee: 0,
+          buyFxRate: 1,
+          broker: 'Monobank',
+          tag: '',
+          notes: ''
+        },
+        {
+          id: 'mono-239008',
+          isin: '239008',
+          currency: 'UAH',
+          type: 'military',
+          faceValue: 1000,
+          qty: 2,
+          couponRate: 15.9,
+          payoutsPerYear: 2,
+          buyDate: '2026-10-16',
+          maturityDate: '2028-06-14',
+          buyPrice: 1059.07,
+          fee: 0,
+          buyFxRate: 1,
+          broker: 'Monobank',
+          tag: '',
+          notes: ''
+        },
+        {
+          id: 'mono-239131',
+          isin: '239131',
+          currency: 'UAH',
+          type: 'military',
+          faceValue: 1000,
+          qty: 13,
+          couponRate: 16.2,
+          payoutsPerYear: 2,
+          buyDate: '2026-12-21',
+          maturityDate: '2029-03-21',
+          buyPrice: 1056.91,
+          fee: 0,
+          buyFxRate: 1,
+          broker: 'Monobank',
+          tag: '',
+          notes: ''
+        }
+      ];
+    }
+
+    let state = {
+      bonds: [],
+      settings: { ...DEFAULT_SETTINGS },
+      isDemo: false,
+      demoDismissed: false,
+      activeTab: 'dashboard'
+    };
+
+    let charts = {
+      cashflow: null,
+      currency: null,
+      ladder: null,
+      calendarFull: null,
+      reinv: null
+    };
+
+    let confirmCallback = null;
+
+    // ==================== STORAGE ====================
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state.bonds = Array.isArray(parsed.bonds) ? parsed.bonds : [];
+          state.settings = { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) };
+          state.isDemo = Boolean(parsed.isDemo);
+          state.demoDismissed = Boolean(parsed.demoDismissed);
+          return;
+        }
+      } catch (e) {
+        // Fallback when localStorage is unavailable
+      }
+      state.bonds = createDemoBonds();
+      state.settings = { ...DEFAULT_SETTINGS };
+      state.isDemo = false;
+      state.demoDismissed = true;
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          bonds: state.bonds,
+          settings: state.settings,
+          isDemo: state.isDemo,
+          demoDismissed: state.demoDismissed
+        }));
+      } catch (e) {
+        // Ignore storage errors silently in restricted environments
+      }
+      const lbl = document.getElementById('lastSavedLabel');
+      if (lbl) {
+        const now = new Date();
+        lbl.textContent = `Збережено локально · ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      }
+    }
+
+    // ==================== HELPERS ====================
+    function parseDate(str) {
+      if (!str) return null;
+      const [y, m, d] = str.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function toIsoDate(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function formatDateUa(str) {
+      const d = typeof str === 'string' ? parseDate(str) : str;
+      if (!d || isNaN(d.getTime())) return '—';
+      return d.toLocaleDateString('uk-UA', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    }
+
+    function addMonthsClamped(date, months) {
+      const d = new Date(date.getFullYear(), date.getMonth() + months, date.getDate());
+      // Handle month-end overflow
+      const expectedMonth = ((date.getMonth() + months) % 12 + 12) % 12;
+      if (d.getMonth() !== expectedMonth) {
+        d.setDate(0);
+      }
+      return d;
+    }
+
+    function daysBetween(d1, d2) {
+      return Math.round((d2.getTime() - d1.getTime()) / (1000 * 60 * 60 * 24));
+    }
+
+    function currencySymbol(cur) {
+      if (cur === 'USD') return '$';
+      if (cur === 'EUR') return '€';
+      return '₴';
+    }
+
+    function getRateToUah(cur) {
+      if (cur === 'USD') return Number(state.settings.usdRate) || 44.9851;
+      if (cur === 'EUR') return Number(state.settings.eurRate) || 48.0514;
+      return 1;
+    }
+
+    function convertAmount(amount, fromCur, toCur) {
+      const uah = amount * getRateToUah(fromCur);
+      return uah / getRateToUah(toCur);
+    }
+
+    function fmtMoney(val, cur = 'UAH', decimals = 0) {
+      if (!isFinite(val)) return `0 ${currencySymbol(cur)}`;
+      const formatted = new Intl.NumberFormat('uk-UA', {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals
+      }).format(val);
+      return `${formatted} ${currencySymbol(cur)}`;
+    }
+
+    function fmtPct(val, decimals = 2) {
+      if (!isFinite(val)) return '0.00%';
+      return `${val.toFixed(decimals)}%`;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(msg, type = 'success') {
+      const wrap = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const colors = type === 'error'
+        ? 'bg-red-600 text-white'
+        : type === 'info'
+          ? 'bg-slate-900 text-white'
+          : 'bg-emerald-600 text-white';
+      el.className = `${colors} px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-medium pointer-events-auto fade-in flex items-center justify-between gap-2`;
+      el.textContent = msg;
+      wrap.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s';
+        setTimeout(() => el.remove(), 260);
+      }, 2800);
+    }
+
+    function openConfirm(title, message, onOk) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      confirmCallback = onOk;
+      const m = document.getElementById('confirmModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeConfirm() {
+      const m = document.getElementById('confirmModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+      confirmCallback = null;
+    }
+
+    // ==================== FINANCIAL MATH ====================
+    function getCouponDates(buyDateStr, maturityDateStr, payoutsPerYear) {
+      const mat = parseDate(maturityDateStr);
+      const buy = parseDate(buyDateStr);
+      if (!mat || !buy || payoutsPerYear <= 0) return [];
+      const stepMonths = Math.round(12 / payoutsPerYear);
+      const dates = [];
+      let cur = new Date(mat.getTime());
+      let guard = 0;
+      while (cur > buy && guard < 120) {
+        dates.push(new Date(cur.getTime()));
+        cur = addMonthsClamped(cur, -stepMonths);
+        guard++;
+      }
+      dates.reverse();
+      return dates;
+    }
+
+    function getLastCouponDateBefore(refDate, maturityDateStr, payoutsPerYear) {
+      const mat = parseDate(maturityDateStr);
+      if (!mat || payoutsPerYear <= 0) return null;
+      const stepMonths = Math.round(12 / payoutsPerYear);
+      let cur = new Date(mat.getTime());
+      let guard = 0;
+      while (cur > refDate && guard < 120) {
+        cur = addMonthsClamped(cur, -stepMonths);
+        guard++;
+      }
+      return cur;
+    }
+
+    function calcYtm(cashflows, pricePerBond, buyDate) {
+      // Bisection solver for annualized XIRR/YTM
+      if (!cashflows.length || pricePerBond <= 0) return 0;
+      const npv = (r) => {
+        let sum = -pricePerBond;
+        for (const cf of cashflows) {
+          const t = Math.max(0, daysBetween(buyDate, cf.date) / 365);
+          sum += cf.amount / Math.pow(1 + r, t);
+        }
+        return sum;
+      };
+      let low = -0.5;
+      let high = 2.0;
+      if (npv(low) < 0) return 0;
+      for (let i = 0; i < 60; i++) {
+        const mid = (low + high) / 2;
+        const val = npv(mid);
+        if (Math.abs(val) < 1e-6) return mid * 100;
+        if (val > 0) low = mid;
+        else high = mid;
+      }
+      return ((low + high) / 2) * 100;
+    }
+
+    function analyzeBond(b, refDate = TODAY) {
+      const buyDate = parseDate(b.buyDate) || refDate;
+      const matDate = parseDate(b.maturityDate) || refDate;
+      const qty = Number(b.qty) || 0;
+      const face = Number(b.faceValue) || 1000;
+      const price = Number(b.buyPrice) || face;
+      const fee = Number(b.fee) || 0;
+      const rate = Number(b.couponRate) || 0;
+      const payoutsPerYear = Number(b.payoutsPerYear) || 0;
+
+      const faceTotal = qty * face;
+      const invested = qty * price + fee;
+      const couponPerBond = payoutsPerYear > 0 ? face * (rate / 100) / payoutsPerYear : 0;
+
+      // Cashflows per 1 bond from buyDate to maturity for YTM
+      const allCouponDates = getCouponDates(b.buyDate, b.maturityDate, payoutsPerYear);
+      const cfPerBond = [];
+      allCouponDates.forEach(d => {
+        cfPerBond.push({ date: d, amount: couponPerBond });
+      });
+      cfPerBond.push({ date: matDate, amount: face });
+      const ytm = calcYtm(cfPerBond, price + (qty > 0 ? fee / qty : 0), buyDate);
+
+      // Accrued coupon today (НКД)
+      let nkd = 0;
+      if (payoutsPerYear > 0 && matDate > refDate) {
+        const stepMonths = Math.round(12 / payoutsPerYear);
+        const prevDate = getLastCouponDateBefore(refDate, b.maturityDate, payoutsPerYear);
+        const nextDate = addMonthsClamped(prevDate, stepMonths);
+        const startForAccrual = prevDate < buyDate ? buyDate : prevDate;
+        const periodDays = Math.max(1, daysBetween(prevDate, nextDate));
+        const accruedDays = Math.max(0, daysBetween(startForAccrual, refDate));
+        nkd = Math.min(couponPerBond * qty, couponPerBond * qty * (accruedDays / periodDays));
+      }
+
+      const daysLeft = daysBetween(refDate, matDate);
+      const currentValue = faceTotal + nkd;
+      const depositTax = Math.min(99, Math.max(0, Number(state.settings.depositTaxPct) || 23)) / 100;
+      const depositEq = ytm / (1 - depositTax);
+
+      // Future cashflow events (after today)
+      const events = [];
+      allCouponDates.forEach(d => {
+        if (d >= refDate) {
+          events.push({
+            date: d,
+            dateIso: toIsoDate(d),
+            kind: 'coupon',
+            isin: b.isin,
+            currency: b.currency,
+            broker: b.broker || '—',
+            amount: couponPerBond * qty
+          });
+        }
+      });
+      if (matDate >= refDate) {
+        events.push({
+          date: matDate,
+          dateIso: toIsoDate(matDate),
+          kind: 'maturity',
+          isin: b.isin,
+          currency: b.currency,
+          broker: b.broker || '—',
+          amount: faceTotal
+        });
+      }
+
+      const annualCouponIncome = faceTotal * (rate / 100);
+      const fxGainUah = (b.currency !== 'UAH' && Number(b.buyFxRate) > 0)
+        ? (getRateToUah(b.currency) - Number(b.buyFxRate)) * faceTotal
+        : 0;
+
+      return {
+        ...b,
+        faceTotal,
+        invested,
+        currentValue,
+        nkd,
+        ytm,
+        depositEq,
+        daysLeft,
+        annualCouponIncome,
+        fxGainUah,
+        events
+      };
+    }
+
+    function getAllAnalyzed() {
+      return state.bonds.map(b => analyzeBond(b));
+    }
+
+    function getAllFutureEvents(analyzedBonds) {
+      const list = [];
+      analyzedBonds.forEach(b => {
+        b.events.forEach(ev => list.push(ev));
+      });
+      list.sort((a, b) => a.date - b.date);
+      return list;
+    }
+
+    // ==================== MONTHLY BUY & REINVEST PLAN ====================
+    function getMonthPayoutsUah(analyzed, year, month) {
+      let coupons = 0;
+      let maturities = 0;
+      analyzed.forEach(b => {
+        const payouts = Number(b.payoutsPerYear) || 0;
+        if (payouts > 0) {
+          const couponDates = getCouponDates(b.buyDate, b.maturityDate, payouts);
+          const couponAmt = (Number(b.faceValue) || 1000) * ((Number(b.couponRate) || 0) / 100) / payouts * (Number(b.qty) || 0);
+          couponDates.forEach(d => {
+            if (d.getFullYear() === year && d.getMonth() === month) {
+              coupons += convertAmount(couponAmt, b.currency, 'UAH');
+            }
+          });
+        }
+        const matDate = parseDate(b.maturityDate);
+        if (matDate && matDate.getFullYear() === year && matDate.getMonth() === month) {
+          maturities += convertAmount(b.faceTotal, b.currency, 'UAH');
+        }
+      });
+      return { coupons, maturities };
+    }
+
+    function buildMonthlyBuyPlanMap(analyzed, monthKeys) {
+      const baseQty = Math.max(0, Math.floor(Number(state.settings.monthlyBaseBuyQty) ?? 4));
+      const priceUah = Math.max(1, Number(state.settings.reinvestBondPriceUah) || 1000);
+      const carryover = state.settings.reinvestCarryover !== false;
+      const includeMaturity = state.settings.reinvestIncludeMaturity !== false;
+      let pool = Math.max(0, Number(state.settings.reinvestStartBalanceUah) || 0);
+
+      const startKey = `${TODAY.getFullYear()}-${String(TODAY.getMonth() + 1).padStart(2, '0')}`;
+      const allKeysSet = new Set([startKey, ...monthKeys]);
+      // Ensure continuous months from startKey to max key
+      const sorted = Array.from(allKeysSet).filter(k => k >= startKey).sort();
+      const maxKey = sorted[sorted.length - 1] || startKey;
+      const [sy, sm] = startKey.split('-').map(Number);
+      const [ey, em] = maxKey.split('-').map(Number);
+
+      const continuous = [];
+      let y = sy, m = sm - 1;
+      while (y < ey || (y === ey && m <= em - 1)) {
+        continuous.push({ key: `${y}-${String(m + 1).padStart(2, '0')}`, y, m });
+        m++;
+        if (m > 11) { m = 0; y++; }
+      }
+
+      const map = {};
+      continuous.forEach(({ key, y: yr, m: mn }) => {
+        const { coupons: monthCoupons, maturities: monthMaturities } = getMonthPayoutsUah(analyzed, yr, mn);
+        const monthInflow = monthCoupons + (includeMaturity ? monthMaturities : 0);
+        const available = pool + monthInflow;
+        const extraQty = Math.floor(available / priceUah);
+        const leftover = Math.max(0, available - extraQty * priceUah);
+        map[key] = {
+          baseQty,
+          extraQty,
+          totalQty: baseQty + extraQty,
+          monthCoupons,
+          monthMaturities,
+          monthInflow,
+          includeMaturity,
+          poolBefore: pool,
+          available,
+          leftover,
+          priceUah
+        };
+        pool = carryover ? leftover : 0;
+      });
+      return map;
+    }
+
+    function renderMonthlyPlanCard(analyzed) {
+      const card = document.getElementById('monthlyPlanCard');
+      if (!card) return;
+      const curKey = `${TODAY.getFullYear()}-${String(TODAY.getMonth() + 1).padStart(2, '0')}`;
+      const nextDate = new Date(TODAY.getFullYear(), TODAY.getMonth() + 1, 1);
+      const nextKey = `${nextDate.getFullYear()}-${String(nextDate.getMonth() + 1).padStart(2, '0')}`;
+      const planMap = buildMonthlyBuyPlanMap(analyzed, [curKey, nextKey]);
+      const cur = planMap[curKey];
+      const nxt = planMap[nextKey];
+      const monthLabel = TODAY.toLocaleDateString('uk-UA', { month: 'long', year: 'numeric' });
+      const nextLabel = nextDate.toLocaleDateString('uk-UA', { month: 'long' });
+      const toNextExtra = Math.max(0, cur.priceUah - cur.leftover);
+      const carryoverOn = state.settings.reinvestCarryover !== false;
+      const includeMatOn = state.settings.reinvestIncludeMaturity !== false;
+
+      card.innerHTML = `
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="flex items-start gap-3.5">
+            <div class="w-11 h-11 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+              <i data-lucide="shopping-cart" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs font-semibold uppercase tracking-wider text-emerald-700">План купівлі · <span class="capitalize">${monthLabel}</span></span>
+                ${cur.extraQty > 0 ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">+${cur.extraQty} реінвест</span>` : ''}
+              </div>
+              <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 mt-1">
+                <span class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">${cur.totalQty} шт</span>
+                <span class="text-xs sm:text-sm text-slate-600">
+                  базово <strong>${cur.baseQty} шт</strong>${cur.extraQty > 0 ? ` + реінвест <strong>${cur.extraQty} шт</strong>` : ''}
+                </span>
+              </div>
+              <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 mt-1.5">
+                <span>Купони цього місяця: <strong class="text-slate-700">${fmtMoney(cur.monthCoupons, 'UAH', 0)}</strong></span>
+                ${includeMatOn && cur.monthMaturities > 0 ? `<span>· Погашення: <strong class="text-slate-700">${fmtMoney(cur.monthMaturities, 'UAH', 0)}</strong></span>` : ''}
+                ${cur.poolBefore > 0 ? `<span>· Поч. залишок: <strong class="text-slate-700">${fmtMoney(cur.poolBefore, 'UAH', 0)}</strong></span>` : ''}
+                ${carryoverOn ? `<span>· Перейде залишком: <strong class="text-slate-700">${fmtMoney(cur.leftover, 'UAH', 0)}</strong> (до +1 шт бракує ${fmtMoney(toNextExtra, 'UAH', 0)})</span>` : ''}
+                <span>· Наступного міс.: <strong class="text-slate-800">${nxt.totalQty} шт</strong></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-2 shrink-0 bg-white/80 p-2.5 rounded-xl border border-slate-200/80">
+            <div class="flex flex-wrap sm:flex-nowrap items-end gap-2">
+              <div class="w-24">
+                <label class="block text-[10px] font-medium text-slate-500 mb-1">База (шт/міс)</label>
+                <input type="number" id="quickBaseQty" min="0" step="1" value="${cur.baseQty}" class="input-field py-1.5 px-2 text-xs font-semibold text-center" />
+              </div>
+              <div class="w-28">
+                <label class="block text-[10px] font-medium text-slate-500 mb-1">Ціна 1 шт (₴)</label>
+                <input type="number" id="quickReinvPrice" min="1" step="10" value="${cur.priceUah}" class="input-field py-1.5 px-2 text-xs font-semibold text-center" />
+              </div>
+              <div class="w-28">
+                <label class="block text-[10px] font-medium text-slate-500 mb-1">Є на картці (₴)</label>
+                <input type="number" id="quickStartBal" min="0" step="10" value="${Number(state.settings.reinvestStartBalanceUah) || 0}" class="input-field py-1.5 px-2 text-xs font-semibold text-center" />
+              </div>
+            </div>
+            <label class="flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer px-0.5">
+              <input type="checkbox" id="quickIncludeMat" ${includeMatOn ? 'checked' : ''} class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />
+              <span>Враховувати погашення тіла облігацій</span>
+            </label>
+          </div>
+        </div>
+      `;
+
+      // Bind quick inline inputs
+      const onQuickChange = () => {
+        state.settings.monthlyBaseBuyQty = Math.max(0, Math.floor(Number(document.getElementById('quickBaseQty').value) || 0));
+        state.settings.reinvestBondPriceUah = Math.max(1, Number(document.getElementById('quickReinvPrice').value) || 1000);
+        state.settings.reinvestStartBalanceUah = Math.max(0, Number(document.getElementById('quickStartBal').value) || 0);
+        saveState();
+        renderDashboard(analyzed, getAllFutureEvents(analyzed));
+        renderCalendar(getAllFutureEvents(analyzed));
+        if (window.lucide) lucide.createIcons();
+      };
+      document.getElementById('quickBaseQty').addEventListener('change', onQuickChange);
+      document.getElementById('quickReinvPrice').addEventListener('change', onQuickChange);
+      document.getElementById('quickStartBal').addEventListener('change', onQuickChange);
+      document.getElementById('quickIncludeMat').addEventListener('change', () => {
+        state.settings.reinvestIncludeMaturity = document.getElementById('quickIncludeMat').checked;
+        saveState();
+        renderDashboard(analyzed, getAllFutureEvents(analyzed));
+        renderCalendar(getAllFutureEvents(analyzed));
+        if (window.lucide) lucide.createIcons();
+      });
+    }
+
+    // ==================== RENDERING =====================
+    function renderAll() {
+      const demoBanner = document.getElementById('demoBanner');
+      if (state.isDemo && !state.demoDismissed) demoBanner.classList.remove('hidden');
+      else demoBanner.classList.add('hidden');
+
+      const dc = state.settings.displayCurrency;
+      document.querySelectorAll('.display-cur-btn').forEach(btn => {
+        const active = btn.dataset.displayCur === dc;
+        btn.classList.toggle('bg-slate-900', active);
+        btn.classList.toggle('text-white', active);
+        btn.classList.toggle('text-slate-600', !active);
+      });
+
+      document.getElementById('ratesSummaryLine').textContent =
+        `Курси: USD ${Number(state.settings.usdRate).toFixed(2)} ₴ · EUR ${Number(state.settings.eurRate).toFixed(2)} ₴ · Податок депозиту: ${state.settings.depositTaxPct}%`;
+
+      const analyzed = getAllAnalyzed();
+      const events = getAllFutureEvents(analyzed);
+
+      renderDashboard(analyzed, events);
+      renderPortfolio(analyzed);
+      renderCalendar(events);
+      renderCalculator();
+      renderReinvestment();
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderDashboard(analyzed, events) {
+      const dc = state.settings.displayCurrency;
+      document.getElementById('cfChartUnit').textContent = `в ${dc}`;
+
+      const totalVal = analyzed.reduce((s, b) => s + convertAmount(b.currentValue, b.currency, dc), 0);
+      const totalNkd = analyzed.reduce((s, b) => s + convertAmount(b.nkd, b.currency, dc), 0);
+      const totalAnnualCoupon = analyzed.reduce((s, b) => s + convertAmount(b.annualCouponIncome, b.currency, dc), 0);
+      const totalFxUah = analyzed.reduce((s, b) => s + b.fxGainUah, 0);
+
+      // Weighted avg YTM by currency
+      const byCur = { UAH: { val: 0, wYtm: 0 }, USD: { val: 0, wYtm: 0 }, EUR: { val: 0, wYtm: 0 } };
+      analyzed.forEach(b => {
+        byCur[b.currency].val += b.currentValue;
+        byCur[b.currency].wYtm += b.currentValue * b.ytm;
+      });
+      const avgYtmUah = byCur.UAH.val > 0 ? byCur.UAH.wYtm / byCur.UAH.val : 0;
+      const taxFactor = 1 - (Number(state.settings.depositTaxPct) || 23) / 100;
+      const eqDepositUah = avgYtmUah / taxFactor;
+      const realUah = avgYtmUah - (Number(state.settings.inflationPct) || 0);
+
+      const nextEv = events[0] || null;
+      const nextEvDays = nextEv ? daysBetween(TODAY, nextEv.date) : null;
+
+      // Average months to maturity
+      const totalForDur = analyzed.reduce((s, b) => s + (b.daysLeft > 0 ? convertAmount(b.currentValue, b.currency, dc) : 0), 0);
+      const weightedDays = analyzed.reduce((s, b) => s + (b.daysLeft > 0 ? convertAmount(b.currentValue, b.currency, dc) * b.daysLeft : 0), 0);
+      const avgMonths = totalForDur > 0 ? (weightedDays / totalForDur) / 30.44 : 0;
+
+      const kpiHtml = `
+        <div class="card p-4 sm:p-5">
+          <div class="flex items-center justify-between text-xs font-medium text-slate-500">
+            <span>Поточна вартість</span>
+            <i data-lucide="wallet" class="w-4 h-4 text-slate-400"></i>
+          </div>
+          <div class="text-xl sm:text-2xl font-bold text-slate-900 mt-1.5 tracking-tight">${fmtMoney(totalVal, dc, 0)}</div>
+          <div class="text-xs text-slate-500 mt-1.5 flex items-center justify-between">
+            <span>НКД: ${fmtMoney(totalNkd, dc, 0)}</span>
+            <span class="${totalFxUah >= 0 ? 'text-emerald-600' : 'text-red-600'} font-medium" title="Курсова різниця валютних ОВДП у грн">FX: ${totalFxUah >= 0 ? '+' : ''}${fmtMoney(totalFxUah, 'UAH', 0)}</span>
+          </div>
+        </div>
+
+        <div class="card p-4 sm:p-5">
+          <div class="flex items-center justify-between text-xs font-medium text-slate-500">
+            <span>Річний купонний дохід</span>
+            <i data-lucide="trending-up" class="w-4 h-4 text-emerald-500"></i>
+          </div>
+          <div class="text-xl sm:text-2xl font-bold text-emerald-700 mt-1.5 tracking-tight">${fmtMoney(totalAnnualCoupon, dc, 0)}</div>
+          <div class="text-xs text-slate-500 mt-1.5">≈ ${fmtMoney(totalAnnualCoupon / 12, dc, 0)} / міс · сер. термін ${avgMonths.toFixed(1)} міс</div>
+        </div>
+
+        <div class="card p-4 sm:p-5">
+          <div class="flex items-center justify-between text-xs font-medium text-slate-500">
+            <span>Сер. YTM (UAH)</span>
+            <i data-lucide="percent" class="w-4 h-4 text-blue-500"></i>
+          </div>
+          <div class="text-xl sm:text-2xl font-bold text-slate-900 mt-1.5 tracking-tight">${avgYtmUah > 0 ? fmtPct(avgYtmUah) : '—'}</div>
+          <div class="text-xs text-slate-500 mt-1.5">
+            ${avgYtmUah > 0 ? `≈ депозит ${fmtPct(eqDepositUah, 1)} · реал. ${realUah >= 0 ? '+' : ''}${realUah.toFixed(1)}%` : 'Немає гривневих ОВДП'}
+          </div>
+        </div>
+
+        <div class="card p-4 sm:p-5">
+          <div class="flex items-center justify-between text-xs font-medium text-slate-500">
+            <span>Найближча виплата</span>
+            <i data-lucide="calendar-clock" class="w-4 h-4 text-amber-500"></i>
+          </div>
+          <div class="text-xl sm:text-2xl font-bold text-slate-900 mt-1.5 tracking-tight">${nextEv ? fmtMoney(nextEv.amount, nextEv.currency, 0) : '—'}</div>
+          <div class="text-xs text-slate-500 mt-1.5">
+            ${nextEv ? `${formatDateUa(nextEv.date)} · через ${nextEvDays} дн. (${nextEv.kind === 'coupon' ? 'купон' : 'погашення'})` : 'Немає майбутніх виплат'}
+          </div>
+        </div>
+      `;
+      document.getElementById('kpiGrid').innerHTML = kpiHtml;
+      renderMonthlyPlanCard(analyzed);
+
+      // Currency legend & Doughnut
+      const curTotalsDc = {
+        UAH: convertAmount(byCur.UAH.val, 'UAH', dc),
+        USD: convertAmount(byCur.USD.val, 'USD', dc),
+        EUR: convertAmount(byCur.EUR.val, 'EUR', dc)
+      };
+      const sumDc = curTotalsDc.UAH + curTotalsDc.USD + curTotalsDc.EUR || 1;
+      const legendColors = { UAH: '#2563eb', USD: '#059669', EUR: '#d97706' };
+      document.getElementById('currencyLegend').innerHTML = ['UAH', 'USD', 'EUR'].map(c => {
+        const pct = (curTotalsDc[c] / sumDc) * 100;
+        return `
+          <div class="flex items-center justify-between">
+            <span class="flex items-center gap-2 text-slate-700 font-medium">
+              <span class="w-2.5 h-2.5 rounded-full" style="background:${legendColors[c]}"></span>
+              ${c} <span class="text-slate-400 font-normal">(${fmtMoney(byCur[c].val, c, 0)})</span>
+            </span>
+            <span class="font-semibold text-slate-900">${pct.toFixed(1)}%</span>
+          </div>`;
+      }).join('');
+
+      if (charts.currency) charts.currency.destroy();
+      const curCtx = document.getElementById('currencyChart').getContext('2d');
+      charts.currency = new Chart(curCtx, {
+        type: 'doughnut',
+        data: {
+          labels: ['UAH', 'USD', 'EUR'],
+          datasets: [{
+            data: [curTotalsDc.UAH, curTotalsDc.USD, curTotalsDc.EUR],
+            backgroundColor: ['#2563eb', '#059669', '#d97706'],
+            borderWidth: 2,
+            borderColor: '#ffffff'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '66%',
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => `${ctx.label}: ${fmtMoney(ctx.raw, dc, 0)}`
+              }
+            }
+          }
+        }
+      });
+
+      // Cashflow 12-month bar chart
+      const months = [];
+      const couponSeries = [];
+      const matSeries = [];
+      for (let i = 0; i < 12; i++) {
+        const d = new Date(TODAY.getFullYear(), TODAY.getMonth() + i, 1);
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        const label = d.toLocaleDateString('uk-UA', { month: 'short', year: '2-digit' });
+        months.push({ key, label });
+        let cSum = 0;
+        let mSum = 0;
+        events.forEach(ev => {
+          const evKey = ev.dateIso.slice(0, 7);
+          if (evKey === key) {
+            const amt = convertAmount(ev.amount, ev.currency, dc);
+            if (ev.kind === 'coupon') cSum += amt;
+            else mSum += amt;
+          }
+        });
+        couponSeries.push(Math.round(cSum));
+        matSeries.push(Math.round(mSum));
+      }
+
+      if (charts.cashflow) charts.cashflow.destroy();
+      const cfCtx = document.getElementById('cashflowChart').getContext('2d');
+      charts.cashflow = new Chart(cfCtx, {
+        type: 'bar',
+        data: {
+          labels: months.map(m => m.label),
+          datasets: [
+            { label: 'Купони', data: couponSeries, backgroundColor: '#10b981', borderRadius: 4 },
+            { label: 'Погашення', data: matSeries, backgroundColor: '#0f172a', borderRadius: 4 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { stacked: true, grid: { display: false } },
+            y: {
+              stacked: true,
+              beginAtZero: true,
+              ticks: { callback: (v) => new Intl.NumberFormat('uk-UA', { notation: 'compact' }).format(v) }
+            }
+          },
+          plugins: {
+            legend: { position: 'top', align: 'end', labels: { boxWidth: 10, font: { size: 11 } } },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => `${ctx.dataset.label}: ${fmtMoney(ctx.raw, dc, 0)}`
+              }
+            }
+          }
+        }
+      });
+
+      // Bond Ladder
+      const buckets = [
+        { label: '< 3 міс', max: 90, val: 0 },
+        { label: '3–6 міс', max: 180, val: 0 },
+        { label: '6–12 міс', max: 365, val: 0 },
+        { label: '1–2 роки', max: 730, val: 0 },
+        { label: '2+ роки', max: Infinity, val: 0 }
+      ];
+      analyzed.forEach(b => {
+        if (b.daysLeft < 0) return;
+        const amt = convertAmount(b.faceTotal, b.currency, dc);
+        for (const bk of buckets) {
+          if (b.daysLeft <= bk.max) { bk.val += amt; break; }
+        }
+      });
+      if (charts.ladder) charts.ladder.destroy();
+      const lCtx = document.getElementById('ladderChart').getContext('2d');
+      charts.ladder = new Chart(lCtx, {
+        type: 'bar',
+        data: {
+          labels: buckets.map(b => b.label),
+          datasets: [{
+            label: 'Погашення',
+            data: buckets.map(b => Math.round(b.val)),
+            backgroundColor: '#3b82f6',
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: (ctx) => fmtMoney(ctx.raw, dc, 0) } }
+          },
+          scales: {
+            x: { grid: { display: false } },
+            y: { beginAtZero: true, ticks: { callback: (v) => new Intl.NumberFormat('uk-UA', { notation: 'compact' }).format(v) } }
+          }
+        }
+      });
+
+      // Broker bars
+      const brokerMap = {};
+      analyzed.forEach(b => {
+        const key = (b.broker || 'Не вказано').trim();
+        brokerMap[key] = (brokerMap[key] || 0) + convertAmount(b.currentValue, b.currency, dc);
+      });
+      const brokerEntries = Object.entries(brokerMap).sort((a, b) => b[1] - a[1]);
+      const brokerContainer = document.getElementById('brokerBars');
+      if (!brokerEntries.length) {
+        brokerContainer.innerHTML = `<p class="text-xs text-slate-400">Поки немає позицій</p>`;
+      } else {
+        brokerContainer.innerHTML = brokerEntries.slice(0, 5).map(([name, val]) => {
+          const pct = (val / (totalVal || 1)) * 100;
+          return `
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="font-medium text-slate-700">${escapeHtml(name)}</span>
+                <span class="text-slate-500">${fmtMoney(val, dc, 0)} · ${pct.toFixed(0)}%</span>
+              </div>
+              <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full bg-slate-800 rounded-full" style="width:${Math.min(100, pct)}%"></div>
+              </div>
+            </div>`;
+        }).join('');
+      }
+
+      // Yield by currency
+      document.getElementById('yieldByCurrency').innerHTML = ['UAH', 'USD', 'EUR'].map(c => {
+        const y = byCur[c].val > 0 ? byCur[c].wYtm / byCur[c].val : null;
+        const badgeCls = c === 'UAH' ? 'badge-uah' : c === 'USD' ? 'badge-usd' : 'badge-eur';
+        return `
+          <div class="rounded-xl p-2 text-center ${badgeCls}">
+            <div class="text-[10px] font-semibold opacity-80">${c}</div>
+            <div class="text-xs sm:text-sm font-bold mt-0.5">${y !== null ? y.toFixed(2) + '%' : '—'}</div>
+          </div>`;
+      }).join('');
+
+      // Next 5 payouts
+      const nextList = document.getElementById('upcomingPayoutsList');
+      if (!events.length) {
+        nextList.innerHTML = `<div class="text-xs text-slate-400 py-8 text-center">Немає запланованих виплат</div>`;
+      } else {
+        nextList.innerHTML = events.slice(0, 5).map(ev => {
+          const isMat = ev.kind === 'maturity';
+          return `
+            <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full ${isMat ? 'bg-slate-900' : 'bg-emerald-500'} shrink-0"></span>
+                  <span class="text-xs font-semibold text-slate-900 truncate">${escapeHtml(ev.isin)}</span>
+                </div>
+                <div class="text-[11px] text-slate-500 mt-0.5">${formatDateUa(ev.date)} · ${isMat ? 'Погашення' : 'Купон'}</div>
+              </div>
+              <div class="text-right shrink-0">
+                <div class="text-xs font-bold ${isMat ? 'text-slate-900' : 'text-emerald-700'}">${fmtMoney(ev.amount, ev.currency, 0)}</div>
+                <div class="text-[10px] text-slate-400">${escapeHtml(ev.broker)}</div>
+              </div>
+            </div>`;
+        }).join('');
+      }
+    }
+
+    function renderPortfolio(analyzed) {
+      const search = document.getElementById('filterSearch').value.trim().toLowerCase();
+      const curFilter = document.getElementById('filterCurrency').value;
+      const typeFilter = document.getElementById('filterType').value;
+      const sort = document.getElementById('filterSort').value;
+
+      let list = analyzed.filter(b => {
+        if (curFilter !== 'ALL' && b.currency !== curFilter) return false;
+        if (typeFilter !== 'ALL' && b.type !== typeFilter) return false;
+        if (search) {
+          const hay = `${b.isin} ${b.broker} ${b.tag} ${b.notes}`.toLowerCase();
+          if (!hay.includes(search)) return false;
+        }
+        return true;
+      });
+
+      list.sort((a, b) => {
+        if (sort === 'maturity_asc') return a.daysLeft - b.daysLeft;
+        if (sort === 'maturity_desc') return b.daysLeft - a.daysLeft;
+        if (sort === 'ytm_desc') return b.ytm - a.ytm;
+        if (sort === 'value_desc') return convertAmount(b.currentValue, b.currency, 'UAH') - convertAmount(a.currentValue, a.currency, 'UAH');
+        return 0;
+      });
+
+      document.getElementById('portfolioCountLine').textContent = `Показано позицій: ${list.length} з ${analyzed.length}`;
+
+      const tbody = document.getElementById('portfolioTableBody');
+      const mobileList = document.getElementById('portfolioMobileList');
+
+      if (!list.length) {
+        tbody.innerHTML = `<tr><td colspan="8" class="px-4 py-12 text-center text-sm text-slate-400">Позицій не знайдено. Додайте нову ОВДП або змініть фільтри.</td></tr>`;
+        mobileList.innerHTML = `<div class="card p-8 text-center text-sm text-slate-400">Позицій не знайдено.</div>`;
+        return;
+      }
+
+      tbody.innerHTML = list.map(b => {
+        const badgeCls = b.currency === 'UAH' ? 'badge-uah' : b.currency === 'USD' ? 'badge-usd' : 'badge-eur';
+        const daysLabel = b.daysLeft >= 0 ? `через ${b.daysLeft} дн.` : 'погашена';
+        return `
+          <tr class="hover:bg-slate-50/80 transition">
+            <td class="px-4 py-3">
+              <div class="flex items-center gap-2">
+                <span class="font-semibold text-slate-900">${escapeHtml(b.isin)}</span>
+                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${badgeCls}">${b.currency}</span>
+              </div>
+              <div class="text-[11px] text-slate-500 mt-0.5">${b.type === 'military' ? 'Військова' : 'Звичайна'}${b.payoutsPerYear === 0 ? ' · Дисконтна' : ''}</div>
+            </td>
+            <td class="px-4 py-3">
+              <div class="text-slate-800 font-medium">${escapeHtml(b.broker || '—')}</div>
+              ${b.tag ? `<span class="inline-block text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 mt-0.5">${escapeHtml(b.tag)}</span>` : ''}
+            </td>
+            <td class="px-4 py-3 text-right">
+              <div class="font-semibold text-slate-900">${fmtMoney(b.faceTotal, b.currency, 0)}</div>
+              <div class="text-[11px] text-slate-500">${b.qty} × ${b.faceValue}</div>
+            </td>
+            <td class="px-4 py-3 text-right">
+              <div class="text-slate-800">${fmtMoney(b.buyPrice, b.currency, 2)}</div>
+              <div class="text-[11px] text-slate-500">ком.: ${fmtMoney(b.fee || 0, b.currency, 0)}</div>
+            </td>
+            <td class="px-4 py-3 text-right">
+              <div class="font-bold ${b.ytm < 0 ? 'text-red-600' : 'text-emerald-700'}">${fmtPct(b.ytm)}</div>
+              <div class="text-[11px] text-slate-500">купон: ${Number(b.couponRate).toFixed(2)}%</div>
+            </td>
+            <td class="px-4 py-3 text-right font-medium text-slate-700">${fmtMoney(b.nkd, b.currency, 2)}</td>
+            <td class="px-4 py-3">
+              <div class="text-slate-900 font-medium">${formatDateUa(b.maturityDate)}</div>
+              <div class="text-[11px] ${b.daysLeft <= 60 && b.daysLeft >= 0 ? 'text-amber-600 font-medium' : 'text-slate-500'}">${daysLabel}</div>
+            </td>
+            <td class="px-4 py-3 text-right whitespace-nowrap">
+              <button type="button" data-action="edit" data-id="${escapeHtml(b.id)}" class="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 transition" title="Редагувати">
+                <i data-lucide="pencil" class="w-4 h-4"></i>
+              </button>
+              <button type="button" data-action="delete" data-id="${escapeHtml(b.id)}" class="p-1.5 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 transition" title="Видалити">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </td>
+          </tr>`;
+      }).join('');
+
+      mobileList.innerHTML = list.map(b => {
+        const badgeCls = b.currency === 'UAH' ? 'badge-uah' : b.currency === 'USD' ? 'badge-usd' : 'badge-eur';
+        return `
+          <div class="card p-4 space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-1.5">
+                  <span class="font-bold text-slate-900 text-sm">${escapeHtml(b.isin)}</span>
+                  <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${badgeCls}">${b.currency}</span>
+                </div>
+                <div class="text-xs text-slate-500 mt-0.5">${escapeHtml(b.broker || '—')} · ${b.type === 'military' ? 'Військова' : 'Звичайна'}</div>
+              </div>
+              <div class="text-right">
+                <div class="text-sm font-bold ${b.ytm < 0 ? 'text-red-600' : 'text-emerald-700'}">${fmtPct(b.ytm)}</div>
+                <div class="text-[11px] text-slate-500">YTM</div>
+              </div>
+            </div>
+            <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 text-xs">
+              <div>
+                <div class="text-slate-400">Номінал</div>
+                <div class="font-semibold text-slate-900">${fmtMoney(b.faceTotal, b.currency, 0)}</div>
+              </div>
+              <div>
+                <div class="text-slate-400">НКД</div>
+                <div class="font-semibold text-slate-900">${fmtMoney(b.nkd, b.currency, 0)}</div>
+              </div>
+              <div>
+                <div class="text-slate-400">Погашення</div>
+                <div class="font-semibold text-slate-900">${formatDateUa(b.maturityDate)}</div>
+              </div>
+            </div>
+            <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+              <div class="flex items-center gap-1.5">
+                ${b.tag ? `<span class="text-[10px] px-2 py-0.5 rounded bg-slate-100 text-slate-600">${escapeHtml(b.tag)}</span>` : ''}
+                <span class="text-[11px] text-slate-400">${b.daysLeft >= 0 ? `${b.daysLeft} дн.` : 'погашена'}</span>
+              </div>
+              <div class="flex items-center gap-1">
+                <button type="button" data-action="edit" data-id="${escapeHtml(b.id)}" class="px-2.5 py-1 rounded-lg bg-slate-100 text-xs font-medium text-slate-700">Змінити</button>
+                <button type="button" data-action="delete" data-id="${escapeHtml(b.id)}" class="px-2.5 py-1 rounded-lg bg-red-50 text-xs font-medium text-red-700">Видалити</button>
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function renderCalendar(events) {
+      const kind = document.getElementById('cfFilterKind').value;
+      const cur = document.getElementById('cfFilterCurrency').value;
+      const dc = state.settings.displayCurrency;
+
+      const filtered = events.filter(ev => {
+        if (kind !== 'ALL' && ev.kind !== kind) return false;
+        if (cur !== 'ALL' && ev.currency !== cur) return false;
+        return true;
+      });
+
+      const totalDc = filtered.reduce((s, ev) => s + convertAmount(ev.amount, ev.currency, dc), 0);
+      document.getElementById('cfTotalBadge').textContent = `Усього: ${fmtMoney(totalDc, dc, 0)}`;
+
+      // Group by month
+      const groups = {};
+      filtered.forEach(ev => {
+        const key = ev.dateIso.slice(0, 7);
+        if (!groups[key]) groups[key] = [];
+        groups[key].push(ev);
+      });
+      const monthKeys = Object.keys(groups).sort();
+
+      // Full chart
+      const labels = monthKeys.map(k => {
+        const [y, m] = k.split('-').map(Number);
+        return new Date(y, m - 1, 1).toLocaleDateString('uk-UA', { month: 'short', year: '2-digit' });
+      });
+      const cData = monthKeys.map(k => Math.round(groups[k].filter(e => e.kind === 'coupon').reduce((s, e) => s + convertAmount(e.amount, e.currency, dc), 0)));
+      const mData = monthKeys.map(k => Math.round(groups[k].filter(e => e.kind === 'maturity').reduce((s, e) => s + convertAmount(e.amount, e.currency, dc), 0)));
+
+      if (charts.calendarFull) charts.calendarFull.destroy();
+      const ctx = document.getElementById('calendarFullChart').getContext('2d');
+      charts.calendarFull = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            { label: 'Купони', data: cData, backgroundColor: '#10b981', borderRadius: 4 },
+            { label: 'Погашення', data: mData, backgroundColor: '#0f172a', borderRadius: 4 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { stacked: true, grid: { display: false } },
+            y: { stacked: true, beginAtZero: true, ticks: { callback: (v) => new Intl.NumberFormat('uk-UA', { notation: 'compact' }).format(v) } }
+          },
+          plugins: {
+            tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${fmtMoney(c.raw, dc, 0)}` } }
+          }
+        }
+      });
+
+      const listEl = document.getElementById('calendarGroupedList');
+      if (!monthKeys.length) {
+        listEl.innerHTML = `<div class="card p-8 text-center text-sm text-slate-400">За обраними фільтрами виплат немає.</div>`;
+        return;
+      }
+
+      const planMap = buildMonthlyBuyPlanMap(getAllAnalyzed(), monthKeys);
+
+      listEl.innerHTML = monthKeys.map(k => {
+        const [y, m] = k.split('-').map(Number);
+        const monthTitle = new Date(y, m - 1, 1).toLocaleDateString('uk-UA', { month: 'long', year: 'numeric' });
+        const rows = groups[k];
+        const mSumDc = rows.reduce((s, e) => s + convertAmount(e.amount, e.currency, dc), 0);
+        const pl = planMap[k];
+        const buyBadge = pl
+          ? `<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${pl.extraQty > 0 ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-slate-200/70 text-slate-700'}">Купити: ${pl.totalQty} шт${pl.extraQty > 0 ? ` (+${pl.extraQty})` : ''}</span>`
+          : '';
+        return `
+          <div class="card overflow-hidden">
+            <div class="bg-slate-50 border-b border-slate-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="text-sm font-semibold text-slate-900 capitalize">${monthTitle}</span>
+                ${buyBadge}
+              </div>
+              <span class="text-xs font-bold text-slate-700">${fmtMoney(mSumDc, dc, 0)}</span>
+            </div>
+            <div class="divide-y divide-slate-100">
+              ${rows.map(ev => {
+                const isMat = ev.kind === 'maturity';
+                const badgeCls = ev.currency === 'UAH' ? 'badge-uah' : ev.currency === 'USD' ? 'badge-usd' : 'badge-eur';
+                return `
+                  <div class="px-4 py-3 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                      <span class="text-xs font-mono text-slate-500 w-20 shrink-0">${formatDateUa(ev.date)}</span>
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                          <span class="text-xs font-semibold text-slate-900">${escapeHtml(ev.isin)}</span>
+                          <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded ${isMat ? 'bg-slate-900 text-white' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'}">${isMat ? 'Погашення' : 'Купон'}</span>
+                          <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${badgeCls}">${ev.currency}</span>
+                        </div>
+                        <div class="text-[11px] text-slate-500">${escapeHtml(ev.broker)}</div>
+                      </div>
+                    </div>
+                    <div class="text-right shrink-0">
+                      <div class="text-sm font-bold ${isMat ? 'text-slate-900' : 'text-emerald-700'}">${fmtMoney(ev.amount, ev.currency, 2)}</div>
+                      ${ev.currency !== dc ? `<div class="text-[10px] text-slate-400">≈ ${fmtMoney(convertAmount(ev.amount, ev.currency, dc), dc, 0)}</div>` : ''}
+                    </div>
+                  </div>`;
+              }).join('')}
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function renderCalculator() {
+      const cur = document.getElementById('calcCurrency').value;
+      const face = Number(document.getElementById('calcFace').value) || 1000;
+      const qty = Number(document.getElementById('calcQty').value) || 1;
+      const price = Number(document.getElementById('calcPrice').value) || face;
+      const coupon = Number(document.getElementById('calcCoupon').value) || 0;
+      const payouts = Number(document.getElementById('calcPayouts').value) || 0;
+      const buyStr = document.getElementById('calcBuyDate').value;
+      const matStr = document.getElementById('calcMatDate').value;
+      const fee = Number(document.getElementById('calcFee').value) || 0;
+      const tax = Math.min(99, Math.max(0, Number(document.getElementById('calcTax').value) || 23));
+
+      const buyD = parseDate(buyStr);
+      const matD = parseDate(matStr);
+      const resEl = document.getElementById('calcResults');
+
+      if (!buyD || !matD || matD <= buyD) {
+        resEl.innerHTML = `<p class="text-xs text-red-600">Дата погашення має бути пізнішою за дату купівлі.</p>`;
+        return;
+      }
+
+      const invested = price * qty + fee;
+      const faceTotal = face * qty;
+      const couponDates = getCouponDates(buyStr, matStr, payouts);
+      const couponPerBond = payouts > 0 ? face * (coupon / 100) / payouts : 0;
+      const totalCoupons = couponPerBond * qty * couponDates.length;
+      const totalPayout = faceTotal + totalCoupons;
+      const netProfit = totalPayout - invested;
+
+      const cfPerBond = couponDates.map(d => ({ date: d, amount: couponPerBond }));
+      cfPerBond.push({ date: matD, amount: face });
+      const ytm = calcYtm(cfPerBond, price + fee / qty, buyD);
+      const eqDeposit = ytm / (1 - tax / 100);
+      const days = daysBetween(buyD, matD);
+
+      resEl.innerHTML = `
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <div class="text-[11px] text-slate-500">Ефективна YTM</div>
+            <div class="text-xl font-bold text-emerald-700">${fmtPct(ytm)}</div>
+          </div>
+          <div>
+            <div class="text-[11px] text-slate-500">Еквівалент депозиту</div>
+            <div class="text-xl font-bold text-slate-900">${fmtPct(eqDeposit)}</div>
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-2 pt-3 border-t border-slate-200 text-xs">
+          <div>
+            <div class="text-slate-500">Витрати</div>
+            <div class="font-semibold text-slate-900">${fmtMoney(invested, cur, 0)}</div>
+          </div>
+          <div>
+            <div class="text-slate-500">Чистий прибуток</div>
+            <div class="font-semibold ${netProfit >= 0 ? 'text-emerald-700' : 'text-red-600'}">${netProfit >= 0 ? '+' : ''}${fmtMoney(netProfit, cur, 0)}</div>
+          </div>
+          <div>
+            <div class="text-slate-500">Строк / купони</div>
+            <div class="font-semibold text-slate-900">${days} дн. / ${couponDates.length}</div>
+          </div>
+        </div>`;
+    }
+
+    function renderReinvestment() {
+      const start = Number(document.getElementById('reinvAmount').value) || 0;
+      const rate = (Number(document.getElementById('reinvRate').value) || 0) / 100;
+      const monthly = Number(document.getElementById('reinvMonthly').value) || 0;
+      const years = Math.min(20, Math.max(1, Number(document.getElementById('reinvYears').value) || 1));
+
+      const labels = ['Старт'];
+      const contributedData = [start];
+      const totalData = [start];
+      const monthlyRate = Math.pow(1 + rate, 1 / 12) - 1;
+
+      let balance = start;
+      let contributed = start;
+
+      for (let y = 1; y <= years; y++) {
+        for (let m = 0; m < 12; m++) {
+          balance = balance * (1 + monthlyRate) + monthly;
+          contributed += monthly;
+        }
+        labels.push(`${y} р.`);
+        contributedData.push(Math.round(contributed));
+        totalData.push(Math.round(balance));
+      }
+
+      const profit = balance - contributed;
+      document.getElementById('reinvSummary').innerHTML = `
+        <div class="rounded-xl bg-slate-50 border border-slate-200 p-2.5">
+          <div class="text-[10px] text-slate-500">Вкладено</div>
+          <div class="text-xs sm:text-sm font-bold text-slate-900">${fmtMoney(contributed, 'UAH', 0)}</div>
+        </div>
+        <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-2.5">
+          <div class="text-[10px] text-emerald-700">Відсотки</div>
+          <div class="text-xs sm:text-sm font-bold text-emerald-700">+${fmtMoney(profit, 'UAH', 0)}</div>
+        </div>
+        <div class="rounded-xl bg-slate-900 text-white p-2.5 col-span-2 sm:col-span-1">
+          <div class="text-[10px] text-slate-300">Підсумок</div>
+          <div class="text-xs sm:text-sm font-bold">${fmtMoney(balance, 'UAH', 0)}</div>
+        </div>`;
+
+      if (charts.reinv) charts.reinv.destroy();
+      const ctx = document.getElementById('reinvChart').getContext('2d');
+      charts.reinv = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'Баланс із реінвест.',
+              data: totalData,
+              borderColor: '#059669',
+              backgroundColor: 'rgba(16, 185, 129, 0.12)',
+              fill: true,
+              tension: 0.3
+            },
+            {
+              label: 'Власні внески',
+              data: contributedData,
+              borderColor: '#64748b',
+              borderDash: [5, 5],
+              fill: false,
+              tension: 0.1
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { grid: { display: false } },
+            y: { beginAtZero: true, ticks: { callback: (v) => new Intl.NumberFormat('uk-UA', { notation: 'compact' }).format(v) } }
+          },
+          plugins: {
+            legend: { position: 'top', align: 'end', labels: { boxWidth: 10, font: { size: 11 } } },
+            tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${fmtMoney(c.raw, 'UAH', 0)}` } }
+          }
+        }
+      });
+    }
+
+    // ==================== MODALS & ACTIONS ====================
+    function switchTab(tab) {
+      state.activeTab = tab;
+      ['dashboard', 'portfolio', 'calendar', 'calculator'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === tab);
+      });
+      // Re-render charts nicely when visible
+      setTimeout(() => {
+        if (tab === 'dashboard') {
+          if (charts.cashflow) charts.cashflow.resize();
+          if (charts.currency) charts.currency.resize();
+          if (charts.ladder) charts.ladder.resize();
+        } else if (tab === 'calendar' && charts.calendarFull) {
+          charts.calendarFull.resize();
+        } else if (tab === 'calculator' && charts.reinv) {
+          charts.reinv.resize();
+        }
+      }, 40);
+    }
+
+    function updateFxBuyVisibility() {
+      const cur = document.getElementById('fCurrency').value;
+      document.getElementById('fxBuyWrap').classList.toggle('hidden', cur === 'UAH');
+    }
+
+    function openBondModal(bond = null, prefill = null) {
+      const m = document.getElementById('bondModal');
+      document.getElementById('formError').classList.add('hidden');
+      const isEdit = Boolean(bond);
+      document.getElementById('bondModalTitle').textContent = isEdit ? 'Редагувати ОВДП' : 'Додати ОВДП';
+
+      const data = bond || prefill || {};
+      document.getElementById('fId').value = bond ? bond.id : '';
+      document.getElementById('fIsin').value = data.isin || '';
+      document.getElementById('fCurrency').value = data.currency || 'UAH';
+      document.getElementById('fType').value = data.type || 'military';
+      document.getElementById('fFace').value = data.faceValue ?? 1000;
+      document.getElementById('fQty').value = data.qty ?? 10;
+      document.getElementById('fCouponRate').value = data.couponRate ?? 16.0;
+      document.getElementById('fPayoutsPerYear').value = data.payoutsPerYear ?? 2;
+      document.getElementById('fBuyDate').value = data.buyDate || toIsoDate(TODAY);
+      document.getElementById('fMaturityDate').value = data.maturityDate || toIsoDate(addMonthsClamped(TODAY, 12));
+      document.getElementById('fBuyPrice').value = data.buyPrice ?? 1000;
+      document.getElementById('fFee').value = data.fee ?? 0;
+      document.getElementById('fBuyFxRate').value = data.currency && data.currency !== 'UAH'
+        ? (data.buyFxRate || getRateToUah(data.currency).toFixed(2))
+        : '';
+      document.getElementById('fBroker').value = data.broker || '';
+      document.getElementById('fTag').value = data.tag || '';
+      document.getElementById('fNotes').value = data.notes || '';
+
+      updateFxBuyVisibility();
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeBondModal() {
+      const m = document.getElementById('bondModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function openSettingsModal() {
+      document.getElementById('sUsdRate').value = state.settings.usdRate;
+      document.getElementById('sEurRate').value = state.settings.eurRate;
+      document.getElementById('sDepositTax').value = state.settings.depositTaxPct;
+      document.getElementById('sInflation').value = state.settings.inflationPct;
+      document.getElementById('sMonthlyBaseQty').value = state.settings.monthlyBaseBuyQty ?? 4;
+      document.getElementById('sReinvestPrice').value = state.settings.reinvestBondPriceUah ?? 1000;
+      document.getElementById('sReinvestStartBal').value = state.settings.reinvestStartBalanceUah ?? 0;
+      document.getElementById('sReinvestCarryover').checked = state.settings.reinvestCarryover !== false;
+      document.getElementById('sReinvestIncludeMaturity').checked = state.settings.reinvestIncludeMaturity !== false;
+      document.getElementById('nbuStatus').textContent = `Останнє оновлення: ${state.settings.ratesUpdatedAt}`;
+      const m = document.getElementById('settingsModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeSettingsModal() {
+      const m = document.getElementById('settingsModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    async function fetchNbuRates() {
+      const status = document.getElementById('nbuStatus');
+      const btn = document.getElementById('fetchNbuBtn');
+      status.textContent = 'Завантаження курсів з НБУ...';
+      btn.disabled = true;
+      try {
+        const res = await fetch('https://bank.gov.ua/NBUStatService/v1/statdirectory/exchange?json');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        const usd = data.find(item => item.cc === 'USD');
+        const eur = data.find(item => item.cc === 'EUR');
+        if (usd) document.getElementById('sUsdRate').value = Number(usd.rate).toFixed(4);
+        if (eur) document.getElementById('sEurRate').value = Number(eur.rate).toFixed(4);
+        status.textContent = `Отримано від НБУ (${usd ? usd.exchangedate : 'сьогодні'}). Натисніть «Зберегти».`;
+        showToast('Курси НБУ оновлено', 'success');
+      } catch (e) {
+        status.textContent = 'Не вдалося завантажити курси онлайн — введіть вручну.';
+        showToast('Не вдалося отримати курси НБУ', 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function downloadFile(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function exportJson() {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        settings: state.settings,
+        bonds: state.bonds
+      };
+      downloadFile(`ovdp_portfolio_${toIsoDate(TODAY)}.json`, JSON.stringify(payload, null, 2), 'application/json');
+      showToast('Експортовано в JSON');
+    }
+
+    function exportCsv() {
+      const header = ['ISIN', 'Валюта', 'Тип', 'Номінал', 'Кількість', 'Купон %', 'Виплат/рік', 'Дата купівлі', 'Погашення', 'Ціна купівлі', 'Комісія', 'Курс купівлі', 'Брокер', 'Тег', 'Нотатка'];
+      const rows = state.bonds.map(b => [
+        b.isin, b.currency, b.type === 'military' ? 'Військова' : 'Звичайна',
+        b.faceValue, b.qty, b.couponRate, b.payoutsPerYear, b.buyDate, b.maturityDate,
+        b.buyPrice, b.fee || 0, b.buyFxRate || '', b.broker || '', b.tag || '', (b.notes || '').replace(/"/g, '""')
+      ].map(v => `"${v}"`).join(','));
+      const csv = '\uFEFF' + [header.join(','), ...rows].join('\n');
+      downloadFile(`ovdp_portfolio_${toIsoDate(TODAY)}.csv`, csv, 'text/csv;charset=utf-8;');
+      showToast('Експортовано в CSV');
+    }
+
+    // ==================== EVENT WIRING ====================
+    function initEvents() {
+      // Tabs
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+      document.getElementById('goToCalendarBtn').addEventListener('click', () => switchTab('calendar'));
+
+      // Display currency
+      document.querySelectorAll('.display-cur-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.settings.displayCurrency = btn.dataset.displayCur;
+          saveState();
+          renderAll();
+        });
+      });
+
+      // Demo banner
+      document.getElementById('dismissDemoBtn').addEventListener('click', () => {
+        state.demoDismissed = true;
+        saveState();
+        renderAll();
+      });
+      document.getElementById('clearDemoBtn').addEventListener('click', () => {
+        openConfirm('Очистити портфель?', 'Усі демонстраційні записи буде видалено.', () => {
+          state.bonds = [];
+          state.isDemo = false;
+          saveState();
+          renderAll();
+          showToast('Портфель очищено', 'info');
+        });
+      });
+
+      // Bond modal
+      document.getElementById('openAddModalBtn').addEventListener('click', () => openBondModal());
+      document.getElementById('closeBondModalBtn').addEventListener('click', closeBondModal);
+      document.getElementById('cancelBondModalBtn').addEventListener('click', closeBondModal);
+      document.getElementById('fCurrency').addEventListener('change', updateFxBuyVisibility);
+
+      document.getElementById('bondForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const errEl = document.getElementById('formError');
+        const buyDate = document.getElementById('fBuyDate').value;
+        const matDate = document.getElementById('fMaturityDate').value;
+        if (parseDate(matDate) <= parseDate(buyDate)) {
+          errEl.textContent = 'Дата погашення має бути пізнішою за дату купівлі.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        errEl.classList.add('hidden');
+
+        const id = document.getElementById('fId').value;
+        const currency = document.getElementById('fCurrency').value;
+        const bondObj = {
+          id: id || ('b-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6)),
+          isin: document.getElementById('fIsin').value.trim().toUpperCase(),
+          currency,
+          type: document.getElementById('fType').value,
+          faceValue: Number(document.getElementById('fFace').value) || 1000,
+          qty: Number(document.getElementById('fQty').value) || 1,
+          couponRate: Number(document.getElementById('fCouponRate').value) || 0,
+          payoutsPerYear: Number(document.getElementById('fPayoutsPerYear').value) || 0,
+          buyDate,
+          maturityDate: matDate,
+          buyPrice: Number(document.getElementById('fBuyPrice').value) || 1000,
+          fee: Number(document.getElementById('fFee').value) || 0,
+          buyFxRate: currency === 'UAH' ? 1 : (Number(document.getElementById('fBuyFxRate').value) || getRateToUah(currency)),
+          broker: document.getElementById('fBroker').value.trim(),
+          tag: document.getElementById('fTag').value.trim(),
+          notes: document.getElementById('fNotes').value.trim()
+        };
+
+        if (id) {
+          const idx = state.bonds.findIndex(b => b.id === id);
+          if (idx !== -1) state.bonds[idx] = bondObj;
+          showToast('Запис оновлено');
+        } else {
+          state.bonds.push(bondObj);
+          state.isDemo = false;
+          showToast('ОВДП додано до портфеля');
+        }
+        saveState();
+        closeBondModal();
+        renderAll();
+      });
+
+      // Portfolio edit/delete delegation
+      const handleAction = (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const id = btn.dataset.id;
+        const bond = state.bonds.find(b => b.id === id);
+        if (!bond) return;
+        if (btn.dataset.action === 'edit') {
+          openBondModal(bond);
+        } else if (btn.dataset.action === 'delete') {
+          openConfirm('Видалити позицію?', `Видалити ${bond.isin} (${bond.qty} шт) з портфеля?`, () => {
+            state.bonds = state.bonds.filter(b => b.id !== id);
+            saveState();
+            renderAll();
+            showToast('Позицію видалено', 'info');
+          });
+        }
+      };
+      document.getElementById('portfolioTableBody').addEventListener('click', handleAction);
+      document.getElementById('portfolioMobileList').addEventListener('click', handleAction);
+
+      // Portfolio filters
+      ['filterSearch', 'filterCurrency', 'filterType', 'filterSort'].forEach(id => {
+        document.getElementById(id).addEventListener('input', () => renderPortfolio(getAllAnalyzed()));
+        document.getElementById(id).addEventListener('change', () => renderPortfolio(getAllAnalyzed()));
+      });
+
+      // Calendar filters
+      ['cfFilterKind', 'cfFilterCurrency'].forEach(id => {
+        document.getElementById(id).addEventListener('change', () => renderCalendar(getAllFutureEvents(getAllAnalyzed())));
+      });
+
+      // Export / Import
+      document.getElementById('exportJsonBtn').addEventListener('click', exportJson);
+      document.getElementById('exportCsvBtn').addEventListener('click', exportCsv);
+      document.getElementById('importJsonInput').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(reader.result);
+            const importedBonds = Array.isArray(parsed) ? parsed : parsed.bonds;
+            if (!Array.isArray(importedBonds)) throw new Error('Невірний формат');
+            state.bonds = importedBonds.map((b, i) => ({
+              ...b,
+              id: b.id || (`imp-${Date.now()}-${i}`)
+            }));
+            if (parsed.settings) {
+              state.settings = { ...state.settings, ...parsed.settings };
+            }
+            state.isDemo = false;
+            saveState();
+            renderAll();
+            showToast(`Імпортовано записів: ${state.bonds.length}`);
+          } catch (err) {
+            showToast('Помилка читання JSON файлу', 'error');
+          }
+          e.target.value = '';
+        };
+        reader.readAsText(file);
+      });
+
+      // Settings modal
+      document.getElementById('openSettingsBtn').addEventListener('click', openSettingsModal);
+      document.getElementById('closeSettingsBtn').addEventListener('click', closeSettingsModal);
+      document.getElementById('fetchNbuBtn').addEventListener('click', fetchNbuRates);
+      document.getElementById('saveSettingsBtn').addEventListener('click', () => {
+        state.settings.usdRate = Number(document.getElementById('sUsdRate').value) || DEFAULT_SETTINGS.usdRate;
+        state.settings.eurRate = Number(document.getElementById('sEurRate').value) || DEFAULT_SETTINGS.eurRate;
+        state.settings.depositTaxPct = Number(document.getElementById('sDepositTax').value) ?? 23;
+        state.settings.inflationPct = Number(document.getElementById('sInflation').value) ?? 0;
+        state.settings.monthlyBaseBuyQty = Math.max(0, Math.floor(Number(document.getElementById('sMonthlyBaseQty').value) || 0));
+        state.settings.reinvestBondPriceUah = Math.max(1, Number(document.getElementById('sReinvestPrice').value) || 1000);
+        state.settings.reinvestStartBalanceUah = Math.max(0, Number(document.getElementById('sReinvestStartBal').value) || 0);
+        state.settings.reinvestCarryover = document.getElementById('sReinvestCarryover').checked;
+        state.settings.reinvestIncludeMaturity = document.getElementById('sReinvestIncludeMaturity').checked;
+        state.settings.ratesUpdatedAt = new Date().toLocaleDateString('uk-UA');
+        saveState();
+        closeSettingsModal();
+        renderAll();
+        showToast('Налаштування збережено');
+      });
+      document.getElementById('restoreDemoBtn').addEventListener('click', () => {
+        openConfirm('Відновити демо-дані?', 'Поточний список буде замінено прикладом портфеля.', () => {
+          state.bonds = createDemoBonds();
+          state.isDemo = true;
+          state.demoDismissed = false;
+          saveState();
+          closeSettingsModal();
+          renderAll();
+          showToast('Демо-дані відновлено', 'info');
+        });
+      });
+      document.getElementById('clearAllDataBtn').addEventListener('click', () => {
+        openConfirm('Очистити всі дані?', 'Це повністю видалить усі записи з локального сховища.', () => {
+          state.bonds = [];
+          state.isDemo = false;
+          saveState();
+          closeSettingsModal();
+          renderAll();
+          showToast('Усі дані видалено', 'info');
+        });
+      });
+
+      // Confirm modal
+      document.getElementById('confirmCancelBtn').addEventListener('click', closeConfirm);
+      document.getElementById('confirmOkBtn').addEventListener('click', () => {
+        if (confirmCallback) confirmCallback();
+        closeConfirm();
+      });
+
+      // Close modals on backdrop click
+      ['bondModal', 'settingsModal', 'confirmModal'].forEach(id => {
+        document.getElementById(id).addEventListener('click', (e) => {
+          if (e.target.id === id) {
+            if (id === 'bondModal') closeBondModal();
+            else if (id === 'settingsModal') closeSettingsModal();
+            else closeConfirm();
+          }
+        });
+      });
+
+      // Calculator inputs
+      ['calcCurrency', 'calcFace', 'calcQty', 'calcPrice', 'calcCoupon', 'calcPayouts', 'calcBuyDate', 'calcMatDate', 'calcFee', 'calcTax'].forEach(id => {
+        document.getElementById(id).addEventListener('input', renderCalculator);
+        document.getElementById(id).addEventListener('change', renderCalculator);
+      });
+      ['reinvAmount', 'reinvRate', 'reinvMonthly', 'reinvYears'].forEach(id => {
+        document.getElementById(id).addEventListener('input', renderReinvestment);
+      });
+      document.getElementById('calcAddToPortfolioBtn').addEventListener('click', () => {
+        openBondModal(null, {
+          currency: document.getElementById('calcCurrency').value,
+          faceValue: Number(document.getElementById('calcFace').value) || 1000,
+          qty: Number(document.getElementById('calcQty').value) || 1,
+          buyPrice: Number(document.getElementById('calcPrice').value) || 1000,
+          couponRate: Number(document.getElementById('calcCoupon').value) || 0,
+          payoutsPerYear: Number(document.getElementById('calcPayouts').value) || 0,
+          buyDate: document.getElementById('calcBuyDate').value,
+          maturityDate: document.getElementById('calcMatDate').value,
+          fee: Number(document.getElementById('calcFee').value) || 0
+        });
+      });
+    }
+
+    // ==================== BOOT ====================
+    function boot() {
+      loadState();
+      document.getElementById('calcBuyDate').value = toIsoDate(TODAY);
+      document.getElementById('calcMatDate').value = toIsoDate(addMonthsClamped(TODAY, 14));
+      initEvents();
+      renderAll();
+    }
+
+    window.addEventListener('DOMContentLoaded', boot);
+  </script>
+</body>
+</html>
